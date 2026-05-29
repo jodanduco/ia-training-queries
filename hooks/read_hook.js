@@ -9,7 +9,13 @@ async function main() {
   const readPath =
     toolArgs.tool_input?.file_path || toolArgs.tool_input?.path || "";
 
-  // TODO: ensure Claude isn't trying to read the .env file
+  // command is the bash command Claude is trying to run
+  const command = toolArgs.tool_input?.command || "";
+
+  if (readPath.includes(".env") || command.includes(".env")) {
+    console.error("You cannot read the .env file");
+    process.exit(2);
+  }
 }
 
 main();
