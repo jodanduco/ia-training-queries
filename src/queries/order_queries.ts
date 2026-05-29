@@ -23,7 +23,7 @@ interface OrderDetails {
 
 export async function getOrderDetails(
   db: Database,
-  orderId: number
+  orderId: number,
 ): Promise<OrderDetails | null> {
   const query = `
     SELECT 
@@ -83,7 +83,7 @@ export async function getOrderDetails(
 export async function fetchCustomerOrders(
   db: Database,
   customerId: number,
-  limit: number = 10
+  limit: number = 10,
 ): Promise<any[]> {
   const query = `
     SELECT 
@@ -107,28 +107,40 @@ export async function fetchCustomerOrders(
   return rows;
 }
 
-export async function getPendingOrders(db: Database): Promise<any[]> {
+export interface PendingOrder {
+  order_id: number;
+  order_number: string;
+  total_amount: number;
+  customer_name: string;
+  phone: string | null;
+  days_pending: number;
+}
+
+export async function getPendingOrders(
+  db: Database,
+  thresholdDays?: number,
+): Promise<PendingOrder[]> {
   const query = `
-    SELECT 
-        o.order_id,
-        o.order_date,
+    SELECT
+        o.id as order_id,
+        o.order_number,
         o.total_amount,
         c.first_name || ' ' || c.last_name as customer_name,
         c.phone,
-        julianday('now') - julianday(o.order_date) as days_since_created
+        CAST(julianday('now') - julianday(o.created_at) AS INTEGER) as days_pending
     FROM orders o
-    JOIN customers c ON o.customer_id = c.customer_id
+    JOIN customers c ON o.customer_id = c.id
     WHERE o.status = 'pending'
-    ORDER BY o.order_date
+      AND (? IS NULL OR julianday('now') - julianday(o.created_at) > ?)
+    ORDER BY o.created_at ASC
     `;
 
-  const rows = await db.all(query, []);
-  return rows;
+  return db.all(query, [thresholdDays ?? null, thresholdDays ?? null]);
 }
 
 export async function findOrdersByStatus(
   db: Database,
-  status: string
+  status: string,
 ): Promise<any[]> {
   const query = `
     SELECT DISTINCT
@@ -155,7 +167,7 @@ export async function findOrdersByStatus(
 
 export async function getRecentOrders(
   db: Database,
-  days: number = 7
+  days: number = 7,
 ): Promise<any[]> {
   const query = `
     SELECT DISTINCT
@@ -188,7 +200,7 @@ export async function getRecentOrders(
 export async function fetchOrdersByDateRange(
   db: Database,
   startDate: string,
-  endDate: string
+  endDate: string,
 ): Promise<any[]> {
   const query = `
     SELECT 
@@ -212,7 +224,7 @@ export async function fetchOrdersByDateRange(
 
 export async function getHighValueOrders(
   db: Database,
-  minAmount: number = 500
+  minAmount: number = 500,
 ): Promise<any[]> {
   const query = `
     WITH customer_ltv AS (
